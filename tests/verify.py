@@ -109,6 +109,7 @@ def main(argv):
                       'external'):
                 steps.append(('حالات %s، بايثون' % t, [py, 'tests/test_%s.py' % t, m], all_passed, ()))
                 steps.append(('حالات %s، JavaScript' % t, [node, 'tests/test_%s.mjs' % t], all_passed, ()))
+            steps.append(('النطق المشكول والمقطّع', [node, 'tests/test_speech_ar.mjs'], all_passed, ()))
             steps.append(('البحث الحر للكبير على المنهج كاملًا', [py, 'tests/test_free_search.py', m], all_passed, ()))
         if browser:
             if not os.path.isdir(os.path.join(tree, 'node_modules')):
@@ -122,6 +123,9 @@ def main(argv):
                           all_passed, ()))
             steps.append(('إنشاء ملف الطفل من الشاشة: «ابدأ» والتطبيق يحدد المستوى', [node, 'tests/browser/test_setup_browser.mjs'],
                           all_passed, ()))
+            steps.append(('شاشة البند على مقاسات الأجهزة: الرسم ظاهر ولا فيض', [node, 'tests/browser/test_layout_browser.mjs'],
+                          all_passed, ()))
+            steps.append(('زر الخروج بالضغط المطوّل من الشاشة', [node, 'tests/browser/test_exit_browser.mjs'], all_passed, ()))
             steps.append(('الفحص المعلّق وتركه من الشاشة في Chrome', [node, 'tests/browser/test_held_browser.mjs'], all_passed, ()))
             steps.append(('المتطلب الخارجي من الشاشة في Chrome', [node, 'tests/browser/test_external_browser.mjs'], all_passed, ()))
             steps.append(('أنواع الإجابة من الشاشة في Chrome', [node, 'tests/browser/test_answers_browser.mjs'], all_passed, ()))

@@ -31,12 +31,15 @@ button:focus-visible { outline: 4px solid var(--warm); outline-offset: 2px; }
 .icon { font-size: 110px; line-height: 1; }
 
 .task { display: grid; grid-template-columns: 1fr 380px; gap: 20px; padding: 6px 20px 20px; min-height: 0; }
-.stage { background: var(--card); border-radius: 24px; display: grid; grid-template-rows: auto 1fr auto; padding: 18px 22px;
-  gap: 10px; min-height: 0; }
-.prompt { font-size: 34px; line-height: 1.5; margin: 0; }
-.prompt bdi { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; font-size: 44px; white-space: nowrap;
+/* بطاقة البند: النص، ثم الرسم وله 140 نقطة على الأقل، ثم الأزرار. النص الطويل يُصغَّر خطه حتى يتسع (fitPrompt في app.mjs)
+   ولا يأخذ مكان الرسم (لقطة الأب، 29 نوفمبر: الرسم غاب على الهاتف) */
+.stage { background: var(--card); border-radius: 24px; display: grid; grid-template-rows: minmax(0, max-content) minmax(140px, 1fr) auto;
+  padding: 18px 22px; gap: 10px; min-height: 0; }
+.stage.nomodel { grid-template-rows: minmax(0, 1fr) 0 auto; }
+.prompt { font-size: 34px; line-height: 1.5; margin: 0; overflow: hidden; min-height: 0; }
+.prompt bdi { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; font-size: 1.3em; white-space: nowrap;
   padding: 0 .2em; }
-.model { display: grid; place-items: center; min-height: 0; }
+.model { display: grid; place-items: center; min-height: 0; grid-template: minmax(0, 1fr) / minmax(0, 1fr); }
 .frame { max-height: 100%; width: min(100%, 520px); }
 .frame .cell { fill: #fffdf7; stroke: var(--ink); stroke-width: 4; }
 .frame .counter { fill: var(--calm); }
@@ -81,12 +84,31 @@ button:focus-visible { outline: 4px solid var(--warm); outline-offset: 2px; }
 .adultbox .warn { color: #7a4b00; }
 .adultbox label.pick { display: flex; gap: 12px; align-items: center; font-size: 20px; }
 .adultbox label.pick input { width: 28px; height: 28px; }
-@media (max-width: 820px) { .task { grid-template-columns: 1fr 300px; } .prompt { font-size: 26px; } .prompt bdi { font-size: 34px; } }
+@media (max-width: 820px) { .task { grid-template-columns: 1fr 300px; } .prompt { font-size: 26px; } }
+/* شاشة قصيرة (هاتف بالعرض): النص يمينًا والرسم يسارًا في صف واحد، والأزرار تحتهما */
+@media (max-height: 560px) {
+  .strip { padding: 4px 14px; }
+  .task { grid-template-columns: 1fr clamp(240px, 30vw, 300px); gap: 12px; padding: 2px 12px 10px; }
+  .stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; padding: 12px 16px; gap: 8px 14px; }
+  .stage > .prompt { grid-column: 1; grid-row: 1; font-size: 24px; line-height: 1.45; }
+  .stage > .model { grid-column: 2; grid-row: 1; }
+  .stage > .tools { grid-column: 1 / -1; grid-row: 2; }
+  .stage.wide { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, max-content) minmax(0, 1fr) auto; }
+  .stage.wide > .prompt { grid-column: 1; grid-row: 1; }
+  .stage.wide > .model { grid-column: 1; grid-row: 2; }
+  .stage.wide > .tools { grid-column: 1; grid-row: 3; }
+  .stage.nomodel { grid-template-rows: minmax(0, 1fr) auto; }
+  .stage.nomodel > .prompt { grid-column: 1 / -1; }
+  .stage.nomodel > .model { display: none; }
+  .tools button { min-height: 52px; font-size: 18px; }
+  .tools .next { font-size: 24px; }
+}
 
 /* بند المقارنة: حلّان على خطين، وبطاقات بدل لوحة الأرقام */
-.pair { display: grid; gap: 4px; width: 100%; }
-.pair-row { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; }
-.pair-row svg.line { height: 120px; }
+/* الحلّان صفّان يتقاسمان ارتفاع مكان الرسم، وكل خط 120 نقطة على الأكثر (لا يفيض على الشاشة القصيرة) */
+.pair { display: grid; gap: 4px; width: 100%; height: 100%; grid-template-rows: repeat(2, minmax(0, 1fr)); align-content: center; }
+.pair-row { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; min-height: 0; }
+.pair-row svg.line { height: 100%; max-height: 120px; width: 100%; }
 .pair-name { font-size: 24px; font-weight: 700; }
 .cards { display: grid; gap: 16px; }
 .cards button { font-size: 30px; padding: 18px 20px; }
@@ -157,7 +179,8 @@ svg.k-places .point { fill: var(--ink); }
 svg.k-grids .cell, svg.k-grid100 .cell.half { stroke: var(--ink); }
 /* رؤوس أعمدة جدول المنازل: كانت بلون نصها نفسه فلا تُقرأ */
 svg.k-places .cell.head { fill: #e6edf7; }
-svg.k-places .size { font-size: 15px; fill: var(--ink); }
+svg.k-places .size { font-size: 20px; fill: var(--ink); }
+svg.k-places .size.long { font-size: 15px; }
 /* إنشاء الملف: «ابدأ» وحده ظاهر، والبدء من نقطة محددة مطويّ لمعلم يعرف الطفل */
 .adultbox p.lead { font-size: 22px; margin: 4px 0; }
 .adultbox button.primary { font-size: 26px; min-height: 72px; padding: 0 56px; background: var(--go); color: var(--go-ink); }
@@ -166,3 +189,15 @@ svg.k-places .size { font-size: 15px; fill: var(--ink); }
 .adultbox details > label:not(.pick) { display: grid; }
 .adultbox details > summary { font-size: 18px; color: var(--soft); cursor: pointer; padding: 6px 0; }
 .adultbox details[open] > summary { margin-bottom: 8px; }
+/* زر الخروج: يمتلئ في ثانيتين وهو مضغوط، ثم يخرج */
+.strip .leave { font-size: 18px; padding: 0 16px; min-height: 44px; margin-inline-start: 8px;
+  background: linear-gradient(to left, var(--quiet) 50%, var(--card) 50%) right / 200% 100% no-repeat; touch-action: none; user-select: none; }
+.strip .leave.holding { background-position: left; transition: background-position 2s linear; }
+/* الجواب المعروض كلامًا («الخارج 2 والباقي 1»، «ساعتان و15 دقيقة») يتسع في مربعه */
+.answer.words { direction: inherit; font-size: clamp(18px, 6vh, 30px); text-align: center; padding: 0 8px; line-height: 1.2; }
+/* مراجعة أحجام الرسوم على هاتف الأب (29 نوفمبر): أرقام الشبكة والتنصيف ومحطات المقارنة أكبر */
+svg.k-grid .size { font-size: 42px; }
+svg.k-halve .size { font-size: 44px; }
+.pair-row svg.line .station { font-size: 50px; }
+.pair-row svg.line .size { font-size: 44px; }
+.pair-row svg.line { max-height: 150px; }

@@ -8,7 +8,7 @@ import { DATA } from '../engine_data.mjs';
 import { load as loadRecord } from '../store.mjs';
 import { readAll, makeBackup, checkBackup, importBackup, undoInfo, undoImport } from '../backup.mjs';
 import { PROFILES, TZ, DEVICE, SKILLS } from './config.mjs';
-import { spoken, browserSpeaker, androidSpeaker } from './speech.mjs';
+import { browserSpeaker, androidSpeaker } from './speech.mjs';
 import { modelFor, supportFor, comparePair } from './models.mjs';
 import { kindOf, PAIR, FIELDS, valueOf, format, shown } from './answers.mjs';
 import { same } from '../items.mjs';
@@ -21,7 +21,7 @@ const root = document.getElementById('app');
 const STR_AR = {
   start: 'ابدأ', tapStart: 'اضغط ابدأ', callAdult: 'نادِ أحد الكبار', adults: 'للكبار', next: 'التالي',
   lookFrame: 'انظر إلى الإطار، وجرّب مرة أخرى', tryAgain: 'جرّب مرة أخرى', askHelp: 'هل تحتاج مساعدة؟',
-  yes: 'نعم', no: 'لا', someone: 'أحد الكبار', back: 'عدنا', exit: 'خروج', soon: 'قريبًا',
+  yes: 'نعم', no: 'لا', someone: 'أحد الكبار', back: 'عدنا', exit: 'خروج', soon: 'قريبًا', holdExit: 'اضغط مطوّلًا للخروج',
   doneToday: 'انتهت مهمة اليوم. نلتقي غدًا', nothing: 'لا مهمة جديدة الآن',
   more: { resume: 'أكمل الدرس', lesson: 'أكمل الدرس', practice: 'تدريب أكثر', open: 'درس جديد', session: 'تابع' }, askMore: 'هل تريد المزيد؟',
   answered: (n) => (n === 0 ? 'انتهت مهمة اليوم' : n === 1 ? 'أجبتَ عن سؤال واحد اليوم' : n === 2 ? 'أجبتَ عن سؤالين اليوم'
@@ -32,7 +32,7 @@ const STR_AR = {
 const STR_EN = {
   start: 'Start', tapStart: 'Tap start', callAdult: 'Call a grown-up', next: 'Next',
   lookFrame: 'Look at the frame and try again', tryAgain: 'Try again', askHelp: 'Do you need help?',
-  yes: 'Yes', no: 'No', someone: 'A grown-up', back: "I'm back", exit: 'Exit', soon: 'Soon',
+  yes: 'Yes', no: 'No', someone: 'A grown-up', back: "I'm back", exit: 'Exit', soon: 'Soon', holdExit: 'Press and hold to exit',
   doneToday: "Today's task is done. See you tomorrow", nothing: 'Nothing new right now',
   more: { resume: 'Finish the lesson', lesson: 'Finish the lesson', practice: 'More practice', open: 'New lesson', session: 'Keep going' },
   askMore: 'Do you want more?',
@@ -81,9 +81,11 @@ function screen(name, ...kids) {
   root.lang = en ? 'en' : 'ar';
   if (!CHILD_SCREENS.has(name)) onLang = null;
   root.replaceChildren(...kids.flat(Infinity).filter((x) => x !== null && x !== undefined && x !== false));
+  if (name === 'item') fitPrompt();
 }
 
-const say = (text) => { const sp = speakers[lang]; if (sp && !mutedIn[lang]) sp.say(spoken(text, lang)); };
+// النطق: أجزاء الكلام المنفصلة بينها سطر جديد، والمتكلّم يشكّل ويقطّع (speech.mjs utter)
+const say = (...parts) => { const sp = speakers[lang]; if (sp && !mutedIn[lang]) sp.say(parts.filter(Boolean).join('\n')); };
 const ui = (key) => L(pack.ui[key]);
 const nameOf = (c) => dev.names[c] ?? '';
 // رموز المهارات (3-5-1) معزولة من اليسار داخل نص عربي. قواعد الاتجاه تُبقيها من اليسار بلا عزل أيضًا (أرقام بينها
@@ -103,7 +105,32 @@ function strip({ adult = null } = {}) {
     p && h('span', { class: 'name' }, nameOf(child)),
     h('span', { class: 'save', id: 'save' }, link && link.saver ? STR.save[link.saver.state] : ''),
     onLang && (lang === 'en' || canEn()) && h('button', { class: 'lang', id: 'lang', 'data-lang': lang, on: { click: toggleLang } }, lang === 'ar' ? 'English' : 'عربي'),
-    adult && h('button', { class: 'adult', id: 'adult', on: { click: adult } }, STR.adults));
+    adult && h('button', { class: 'adult', id: 'adult', on: { click: adult } }, STR.adults),
+    child && link && link.e !== null && holdExit());
+}
+
+// زر الخروج (قرار الأب، 29 نوفمبر): ضغط مطوّل لثانيتين حتى لا يخرج الطفل بالخطأ، ويمتلئ الزر وهو مضغوط. يعيد إلى شاشة
+// اختيار الطفل، والجلسة محفوظة تُستكمل في المرة القادمة كإغلاق التطبيق. الضغطة القصيرة تقول كيف يُخرج
+const HOLD_MS = 2000;
+function holdExit() {
+  let timer = null;
+  const b = h('button', { class: 'leave', id: 'leave', 'aria-label': STR.holdExit, title: STR.holdExit }, '🚪 ' + STR.exit);
+  const stop = () => { clearTimeout(timer); timer = null; b.classList.remove('holding'); };
+  b.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    b.classList.add('holding');
+    timer = setTimeout(async () => {
+      timer = null;
+      b.classList.remove('holding');
+      try { if (link && link.saver) await link.save(); } catch { /* الحفظ يُعاد عند الفتح التالي: لا يمنع الخروج */ }
+      who();
+    }, HOLD_MS);
+  });
+  for (const e of ['pointerup', 'pointerleave', 'pointercancel']) {
+    b.addEventListener(e, () => { if (timer) { stop(); say(STR.holdExit); } });
+  }
+  b.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  return b;
 }
 
 // الطفل يبدّل لغته، وتُحفظ في سجل الجهاز لملفه. الشاشة الجارية تُرسم من جديد وتُقال
@@ -185,7 +212,7 @@ function workshop() {
       done ? [h('div', { class: 'icon' }, '🌙'), h('h1', { id: 'done-today' }, STR.doneToday), moreButton(),
         h('button', { id: 'exit', on: { click: who } }, STR.exit)]
         : h('button', { class: 'big', id: 'start', on: { click: () => begin() } }, '▶ ' + STR.start)));
-  say(done ? STR.doneToday + (link.more().length ? '. ' + STR.askMore : '') : STR.tapStart);
+  say(done ? STR.doneToday : STR.tapStart, done && link.more().length ? STR.askMore : '');
 }
 
 // «أريد المزيد»: يظهر حين يعرض المجدول جلسة إضافية، باسم أول ما فيها. لا يظهر زر لا شيء وراءه
@@ -213,6 +240,28 @@ function after() {
 
 // ---------------------------------------------------------------- شاشة المسألة
 // النص: المعادلة بين علامتي العزل في المحتوى تُعرض داخل <bdi dir="ltr">، فلا تنعكس مع العربية (7.6)
+// رسم عريض (عرضه أكثر من مرة ونصف ارتفاعه، أو حلّا المقارنة): يوضع تحت النص بعرض البطاقة في الشاشة القصيرة لا بجانبه
+function wideOf(model) {
+  if (!(model instanceof SVGElement)) return true;
+  const [, , w, hh] = (model.getAttribute('viewBox') ?? '0 0 1 1').split(' ').map(Number);
+  return w / hh > 1.5;
+}
+
+// النص الطويل يُصغَّر خطه درجةً درجةً حتى يتسع في مكانه، فلا يأخذ مكان الرسم ولا يُقصّ (الحد الأدنى 15 نقطة)
+function fitPrompt() {
+  const p = document.getElementById('prompt');
+  if (!p) return;
+  p.style.fontSize = '';
+  let f = parseFloat(getComputedStyle(p).fontSize);
+  // والرسم إن كان له لا يقل عن خُمسي البطاقة: النص الطويل يصغر ليبقى الرسم مقروءًا
+  const m = p.parentElement.querySelector('.model'), want = m && m.offsetParent ? p.parentElement.clientHeight * 0.4 : 0;
+  while ((p.scrollHeight > p.clientHeight + 1 || (m && m.clientHeight < want)) && f > 15) {
+    f -= 1;
+    p.style.fontSize = f + 'px';
+  }
+}
+addEventListener('resize', fitPrompt);
+
 function promptOf(text) {
   const p = h('p', { class: 'prompt', id: 'prompt' });
   for (const part of text.split(/(⁦[^⁩]*⁩)/)) {
@@ -223,7 +272,8 @@ function promptOf(text) {
 }
 
 async function item() {
-  const v = link.view();
+  // منفذ اختبار التخطيط: بند بعينه في شاشة البند (tests/browser/test_layout_browser.mjs)، لا يُستعمل في التطبيق
+  const v0 = link.view(), v = T.viewItem ? { ...v0, item: T.viewItem } : v0;
   const { item: it, want, kind, seq } = v;
   const watch = want.role === 'lesson.watch' || it.role === 'lesson.watch';
   const ak = kindOf(it.answer), pair = PAIR.includes(ak);       // نوع الجواب (5.3): عدد، عشري، أو زوج بخانتين
@@ -343,7 +393,8 @@ async function item() {
   const answerBox = () => (pair && !watch
     ? h('div', { class: 'answer pair k-' + ak, id: 'answer', 'data-value': shown(ak, s) }, field(0),
       ak === 'frac' ? h('span', { class: 'bar' }) : null, field(1))
-    : h('div', { class: 'answer', id: 'answer', 'data-value': shown(ak, s) }, watch ? format(it.answer, lang) : s.typed));
+    : h('div', { class: 'answer' + (watch && /[^\d.\/≈ :-]/.test(format(it.answer, lang)) ? ' words' : ''), id: 'answer',
+      'data-value': shown(ak, s), dir: watch ? 'auto' : null }, watch ? format(it.answer, lang) : s.typed));   // «الخارج 2 والباقي 1» بخط أصغر وباتجاهه
 
   // بند المقارنة في الدرس: يختار الطفل بطاقة، ثم يُعرض الجواب لأن السؤال له جواب يُتحقق منه (ر7)، ولا سجل لبند عرض.
   // وفي الفحص الوصفي (بند تقييم) تُسجَّل البطاقة جوابًا، ولا يُعرض جواب
@@ -384,7 +435,7 @@ async function item() {
     screen('item', strip(),
       h('section', { class: 'task', 'data-item': it.id, 'data-kind': kind, 'data-activity': want.activity,
         'data-ready': String(s.ready) },
-      h('div', { class: 'stage' }, promptOf(it['text_' + lang] ?? it.text_ar),
+      h('div', { class: 'stage' + (model ? (wideOf(model) ? ' wide' : '') : ' nomodel') }, promptOf(it['text_' + lang] ?? it.text_ar),
         h('div', { class: 'model' + (s.flashed && !s.support ? ' flashed' : ''), id: 'model' }, model),
         h('div', { class: 'tools' },
           h('button', { id: 'listen', 'aria-label': ui('button.listen'), on: { click: speakItem } }, '🔊'),
@@ -424,7 +475,7 @@ async function item() {
   }, FLASH_MS);
   const intro = want.activity !== lastActivity && pack.ui[want.activity + '.intro'];
   lastActivity = want.activity;
-  say((intro ? L(intro) + ' ' : '') + (it['audio_' + lang] ?? it.audio_ar) + (watch ? ' ' + format(it.answer, lang) : ''));
+  say(intro ? L(intro) : '', it['audio_' + lang] ?? it.audio_ar, watch ? format(it.answer, lang) : '');
 }
 
 // ---------------------------------------------------------------- الختام
@@ -434,7 +485,7 @@ function endScreen() {
   screen('end', strip(), h('section', { class: 'center' }, h('div', { class: 'icon' }, '⭐'),
     h('h1', { id: 'end-message' }, STR.answered(answered)), moreButton(),
     h('button', { id: 'exit', on: { click: who } }, STR.exit)));
-  say(STR.answered(answered) + (link.more().length ? '. ' + STR.askMore : ''));
+  say(STR.answered(answered), link.more().length ? STR.askMore : '');
   showSave();
 }
 

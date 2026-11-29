@@ -306,7 +306,8 @@ function places(m) {
   for (let k = 0; k < n; k++) {
     const x = 20 + k * c, place = ni - 1 - k;
     svg.append(el('rect', { x, y: top, width: c, height: 40, class: 'cell head' }));
-    svg.append(txt(x + c / 2, top + 20, place >= 0 ? names[place] ?? '' : parts[-place - 1] ?? '', 'size'));
+    const label = place >= 0 ? names[place] ?? '' : parts[-place - 1] ?? '';
+    svg.append(txt(x + c / 2, top + 20, label, label.length > 6 ? 'size long' : 'size'));   // الاسم الطويل بخط أصغر ليتسع
     svg.append(el('rect', { x, y: top + 40, width: c, height: 80, class: 'cell' }));
   }
   const off = p ? ni - intLen : n - m.digits.length;   // كل رقم في منزلته، والآحاد آخر عمود في العدد الصحيح
@@ -322,26 +323,34 @@ function places(m) {
 }
 // المساحة: مستطيل بضلعيه مكتوبين، وداخله المجهول
 function area(m) {
-  const svg = svgOf(560, 320, 'area', { a: String(m.a), b: String(m.b) });
-  svg.append(el('rect', { x: 90, y: 40, width: 420, height: 230, class: 'cell' }));
-  svg.append(txt(300, 22, String(m.a), 'num'));
-  svg.append(txt(50, 155, String(m.b), 'num'));
-  svg.append(txt(300, 155, BOX, 'num ask'));
+  // الضلعان بمقياس واحد (ملاحظة الأب عن تناسب الأبعاد)، والضلع القصير لا يقل عن 60 ليتسع فيه المربع
+  const k = Math.min(420 / m.a, 260 / m.b), w = Math.max(m.a * k, 60), hh = Math.max(m.b * k, 60);
+  const svg = svgOf(Math.round(110 + w + 20), Math.round(56 + hh + 16), 'area', { a: String(m.a), b: String(m.b) });
+  svg.append(el('rect', { x: 110, y: 56, width: w, height: hh, class: 'cell' }));
+  svg.append(txt(110 + w / 2, 30, String(m.a), 'num'));
+  svg.append(txt(58, 56 + hh / 2, String(m.b), 'num'));
+  svg.append(txt(110 + w / 2, 56 + hh / 2, BOX, 'num ask'));
   return svg;
 }
 // المراحل 6 و8: مستطيل مقسوم. أطوال أجزاء ضلعيه مكتوبة (top فوق، side يسارًا)، والمناطق بلا نواتجها. cross شريط مشطوب
 // من آخر الأعلى (التعويض)، و corner ركن ينقص من المربع (فرق المربعين)، و keep: المنطقة الأولى وحدها ملوّنة والباقي
 // يُنزع (قرب 100)
 function grid(m) {
-  const W = 620, H = 380, x0 = 90, y0 = 60, w = W - x0 - 20, h = H - y0 - 20;
+  // مقياس واحد للضلعين (ملاحظة الأب، 29 نوفمبر: «92 و92 يجب أن تكون أبعادها بالنسبة للعين متساوية، وكذلك 8 و8»): كل طول
+  // بقيمته، والجزء الصغير لا يقل عن MIN ليُرى ويُكتب رقمه، والقاعدة نفسها على الضلعين فيبقى المتساويان متساويين
+  const MIN = 26, x0 = 90, y0 = 64;
   const T = m.top.reduce((a, b) => a + b, 0), S = m.side.reduce((a, b) => a + b, 0);
-  const svg = svgOf(W, H, 'grid', { top: m.top.map(String), side: m.side.map(String), cross: m.cross ?? 0, corner: m.corner ?? 0 });
+  const k = Math.min(520 / T, 400 / S);
+  const L = (v) => Math.max(v * k, MIN);
+  const w = m.top.reduce((a, t) => a + L(t), 0), h = m.side.reduce((a, t) => a + L(t), 0);
+  const svg = svgOf(Math.round(x0 + w + 24), Math.round(y0 + h + 24), 'grid',
+    { top: m.top.map(String), side: m.side.map(String), cross: m.cross ?? 0, corner: m.corner ?? 0 });
   let x = x0;
   m.top.forEach((t, i) => {
-    const dx = w * t / T;
+    const dx = L(t);
     let y = y0;
     m.side.forEach((sd, j) => {
-      const dy = h * sd / S;
+      const dy = L(sd);
       svg.append(el('rect', { x, y, width: dx, height: dy, class: 'cell' + (m.keep && (i > 0 || j > 0) ? ' off' : '') }));
       if (i === 0) svg.append(txt(x0 - 40, y + dy / 2, String(sd), 'size'));
       y += dy;
@@ -350,27 +359,30 @@ function grid(m) {
     x += dx;
   });
   if (m.cross) {
-    const dx = Math.max(w * m.cross / T, 14);
+    const dx = L(m.cross);
     svg.append(el('rect', { x: x0 + w - dx, y: y0, width: dx, height: h, class: 'strip-off' }));
     svg.append(txt(x0 + w - dx / 2, y0 - 26, '−' + m.cross, 'size'));
   }
   if (m.corner) {
-    const d = w * m.corner / T, e = h * m.corner / S;
-    svg.append(el('rect', { x: x0 + w - d, y: y0 + h - e, width: d, height: e, class: 'strip-off' }));
+    const d = L(m.corner);
+    svg.append(el('rect', { x: x0 + w - d, y: y0 + h - d, width: d, height: d, class: 'strip-off' }));
   }
   return svg;
 }
 // التنصيف والمضاعفة: المستطيل قبل القصّ، ثم بعد وضع النصف بجانب الآخر، وضلعه الطويل مجهول
 function halve(m) {
   const svg = svgOf(700, 300, 'halve', { before: [String(m.a), String(m.b)], after: [String(m.a2), BOX] });
-  svg.append(el('rect', { x: 40, y: 60, width: 180, height: 200, class: 'cell' }));
-  svg.append(el('line', { x1: 40, y1: 160, x2: 220, y2: 160, class: 'split' }));
-  svg.append(txt(130, 36, String(m.b), 'size'));
-  svg.append(txt(18, 160, String(m.a), 'size'));
-  svg.append(el('rect', { x: 300, y: 110, width: 360, height: 100, class: 'cell' }));
-  svg.append(el('line', { x1: 480, y1: 110, x2: 480, y2: 210, class: 'split' }));
-  svg.append(txt(480, 86, BOX, 'size ask'));
-  svg.append(txt(278, 160, String(m.a2), 'size'));
+  // مقياس واحد للمستطيلين (ملاحظة الأب عن تناسب الأبعاد): قبل القصّ a×b، وبعده a2×(ضعف b)
+  const k = Math.min(500 / (3 * m.b), 220 / Math.max(m.a, m.a2)), A = m.a * k, B = m.b * k, A2 = m.a2 * k, x1 = 80, x2 = x1 + B + 100;
+  const cy = 50 + 220 / 2;
+  svg.append(el('rect', { x: x1, y: cy - A / 2, width: B, height: A, class: 'cell' }));
+  svg.append(el('line', { x1, y1: cy, x2: x1 + B, y2: cy, class: 'split' }));
+  svg.append(txt(x1 + B / 2, cy - A / 2 - 22, String(m.b), 'size'));
+  svg.append(txt(x1 - 42, cy, String(m.a), 'size'));
+  svg.append(el('rect', { x: x2, y: cy - A2 / 2, width: 2 * B, height: A2, class: 'cell' }));
+  svg.append(el('line', { x1: x2 + B, y1: cy - A2 / 2, x2: x2 + B, y2: cy + A2 / 2, class: 'split' }));
+  svg.append(txt(x2 + B, cy - A2 / 2 - 22, BOX, 'size ask'));
+  svg.append(txt(x2 - 42, cy, String(m.a2), 'size'));
   return svg;
 }
 // القسمة بتجزئة المقسوم: شريط بجزأين بطوليهما، والقاسم فوقه

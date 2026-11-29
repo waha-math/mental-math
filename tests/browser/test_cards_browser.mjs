@@ -16,7 +16,6 @@ import { Scheduler } from '../../app/scheduler.mjs';
 import { ContentSource } from '../../app/items.mjs';
 import { Stepper } from '../../app/stepper.mjs';
 import * as persist from '../../app/persist.mjs';
-import { spoken } from '../../app/ui/speech.mjs';
 
 const ROOT = resolve(new URL('../..', import.meta.url).pathname);
 const CHROME = process.argv[2] || '/usr/bin/google-chrome';
@@ -190,12 +189,12 @@ if (process.env.SHOTS) await page.screenshot({ path: process.env.SHOTS + '/compa
 const devEn = await dbRec('@device');
 check('زر اللغة: النص والصوت والبطاقات بالإنجليزية من المحتوى، والصفحة من اليسار، واللغة محفوظة لملف الطفل',
   [en, devEn.lang], [{ dir: 'ltr', prompt: plainText(cmp.text_en), names: [PACK.cards.compare.A.en, PACK.cards.compare.B.en],
-    cards: cmp.cards.map((k) => PACK.cards.compare[k].en), said: spoken(cmp.audio_en, 'en'), button: 'عربي' }, { older2: 'en' }]);
+    cards: cmp.cards.map((k) => PACK.cards.compare[k].en), said: cmp.audio_en, button: 'عربي' }, { older2: 'en' }]);
 await page.click('#lang');
 await page.waitForFunction(() => document.getElementById('app').dir === 'rtl');
 const ar = await langView();
 check('والعودة إلى العربية', [ar.dir, ar.prompt, ar.said, ar.button],
-  ['rtl', plainText(cmp.text_ar), spoken(cmp.audio_ar, 'ar'), 'English']);
+  ['rtl', plainText(cmp.text_ar), cmp.audio_ar, 'English']);
 const wrongCard = cmp.cards.find((k) => k !== cmp.answer);
 await page.click(`#cards [data-card="${wrongCard}"]`);          // لا [data-card] وحده: صفّا الرسم يحملانه أيضًا
 await page.waitForSelector('#next');

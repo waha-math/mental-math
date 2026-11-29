@@ -189,8 +189,8 @@ const settled = (page) => page.waitForFunction(() => {
   return a !== 'item' || (t && t.dataset.ready === 'true');
 });
 const plain = (s) => s.replace(/[⁦-⁩]/g, '').replace(/\s+/g, ' ').trim();
-const say = (s) => plain(s).replace(/[+−\-=▢]/g, (c) => ({ '+': ' زائد ', '−': ' ناقص ', '-': ' ناقص ', '=': ' يساوي ', '▢': ' كم ' })[c])
-  .replace(/\s+/g, ' ').trim();
+// المتكلّم يأخذ النص كما في المحتوى، وأجزاء الكلام بينها سطر جديد؛ التشكيل والتقطيع في speech.mjs (tests/test_speech_ar.mjs)
+const say = (s) => s;
 
 // ما يجب أن تعرضه الشاشة لكل بند، من تعريفه في المحتوى. يعيد قائمة المخالفات
 const FAULTS = [];
@@ -388,7 +388,7 @@ rShow(v.id);
   check('«ابدأ»: جلسة البحث S1 بيوم الأسرة، وأول بند بوابة مهارة قرار البداية (1-4-1)، ونُطق تمهيد البوابة ثم السؤال، والبند محفوظ معروضًا قبل أي إجابة',
     [v.id, v.prompt, v.said, eng(rec).sessions.S1.kind, eng(rec).sessions.S1.day, rec.current?.journal?.item ?? null, rec.current?.journal?.raw ?? null,
       rec.records.length],
-    [G0.id, plain(G0.text_ar), 'أسئلة قصيرة لنعرف من أين نبدأ. ' + say(G0.audio_ar), 'search', DAYNUM, G0.id, [], 0]);
+    [G0.id, plain(G0.text_ar), 'أسئلة قصيرة لنعرف من أين نبدأ.\n' + say(G0.audio_ar), 'search', DAYNUM, G0.id, [], 0]);
 }
 await page.click('#listen');
 check('زر «اسمع السؤال» يعيد نطق السؤال وحده', await page.evaluate(() => window.MM_TEST.spoken.slice(-1)), [say(G0.audio_ar)]);

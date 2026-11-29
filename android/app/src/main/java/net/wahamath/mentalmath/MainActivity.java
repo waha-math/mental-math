@@ -141,6 +141,23 @@ public class MainActivity extends Activity {
             tts.setSpeechRate(0.9f);
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "mm");
         }
+
+        /** مقاطع القول (مصفوفة JSON) بوقفة بينها: المعادلة مقطع والكلام مقطع (app/ui/speech.mjs). */
+        @JavascriptInterface
+        public void speakParts(String json, String lang, int pauseMs) {
+            if (!ttsReady) return;
+            try {
+                org.json.JSONArray parts = new org.json.JSONArray(json);
+                tts.setLanguage(new Locale(lang));
+                tts.setSpeechRate(0.9f);
+                for (int k = 0; k < parts.length(); k++) {
+                    if (k > 0) tts.playSilentUtterance(pauseMs, TextToSpeech.QUEUE_ADD, "mm-pause-" + k);
+                    tts.speak(parts.getString(k), k == 0 ? TextToSpeech.QUEUE_FLUSH : TextToSpeech.QUEUE_ADD, null, "mm-" + k);
+                }
+            } catch (org.json.JSONException e) {
+                // المقاطع من التطبيق نفسه؛ إن فسدت لا يُقال شيء بدل أن يتوقف التطبيق
+            }
+        }
     }
 
     /** النسخة الاحتياطية: save(name, text) يكتب الملف في مجلد التنزيلات، ويعيد مكانه أو نص الخطأ مسبوقًا بـ «!». */
