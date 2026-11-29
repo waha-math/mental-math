@@ -109,6 +109,7 @@ await page.fill('#pin2', '4821');
 await page.click('#pin-ok');
 await page.waitForSelector('[data-screen="adult"]');
 await page.fill('#child-name', 'ك');
+await page.click('#setup-advanced > summary');                          // البدء من نقطة محددة: مطويّ تحت «ابدأ»
 await page.fill('#decision-reason', 'تحديد نقطة البداية');
 await page.click('#dec-0');
 await page.click('#setup-ok');

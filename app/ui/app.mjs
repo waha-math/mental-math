@@ -488,22 +488,30 @@ function adultPanel(reason, detail = null) {
     const why = h('textarea', { id: 'decision-reason', rows: '2' }, 'رأي المعلم أنه يتقن ما قبلها');
     // القرارات لهذا الطفل وحده: يُسجَّل منها ما يختاره البالغ، ولا قرار مختار سلفًا
     const boxes = p.decisions.map((d, k) => h('input', { type: 'checkbox', id: 'dec-' + k, 'data-skill': d.skill }));
+    // يُنشأ الملف بالقرارات المختارة (ولا قرار: التطبيق يحدد المستوى بالبوابات من أسفل النطاق، 4.1)
+    const create = async (chosen, because) => {
+      try {
+        dev.names[child] = name.value.trim();
+        await saveDevice(db, dev);
+        await link.setup(chosen, because);
+      } catch (err) { msg.textContent = String(err.detail ?? err.message ?? err); return; }
+      await ready();
+    };
+    // الأصل: التطبيق يحدد المستوى، بلا حكم من البالغ. والبدء من نقطة محددة مطويّ لمعلم يعرف الطفل (10.2)
     sections.push(h('section', {}, h('label', {}, 'اسم الطفل كما يظهر له (يُحفظ على هذا الجهاز وحده)', name),
-      h('p', {}, 'من أين يبدأ هذا الطفل؟ كل وحدة في التطبيق تفترض مهارات قبلها لم يُدرّسها التطبيق بعد. اختر ما يراه المعلم، '
-        + 'فيبدأ الطفل منه مباشرة. اختيارك يُسجَّل قرارًا للمعلم، والتطبيق لا يعدّه إتقانًا: يبقى يختبر الطفل ويراقبه.'),
-      p.decisions.map((d, k) => h('label', { class: 'pick' }, boxes[k], h('span', {}, decisionText(d)))),
-      h('label', {}, 'لماذا؟ (يُحفظ مع القرار)', why),
-      h('button', { id: 'setup-ok', on: { click: async () => {
-        const chosen = p.decisions.filter((_, k) => boxes[k].checked);
-        if (!chosen.length) { msg.textContent = 'اختر من أين يبدأ الطفل'; return; }
-        if (!why.value.trim()) { msg.textContent = 'السبب مطلوب'; return; }
-        try {
-          dev.names[child] = name.value.trim();
-          await saveDevice(db, dev);
-          await link.setup(chosen, why.value.trim());
-        } catch (err) { msg.textContent = String(err.detail ?? err.message ?? err); return; }
-        await ready();
-      } } }, 'أنشئ الملف')));
+      h('p', { class: 'lead' }, 'يبدأ الطفل بأسئلة قصيرة يعرف بها التطبيق مستواه، ثم يعلّمه من حيث يقف.'),
+      h('button', { id: 'setup-auto', class: 'primary', on: { click: () => create([], '') } }, 'ابدأ'),
+      p.decisions.length ? h('details', { id: 'setup-advanced' },
+        h('summary', {}, 'لمعلم يعرف الطفل: البدء من نقطة محددة'),
+        h('p', {}, 'يبدأ الطفل من النقطة المختارة مباشرة. يُسجَّل اختيارك قرارًا للمعلم لا إتقانًا، ويبقى التطبيق يختبر ما قبلها.'),
+        p.decisions.map((d, k) => h('label', { class: 'pick' }, boxes[k], h('span', {}, decisionText(d)))),
+        h('label', {}, 'لماذا؟ (يُحفظ مع القرار)', why),
+        h('button', { id: 'setup-ok', on: { click: async () => {
+          const chosen = p.decisions.filter((_, k) => boxes[k].checked);
+          if (!chosen.length) { msg.textContent = 'اختر نقطة البداية'; return; }
+          if (!why.value.trim()) { msg.textContent = 'السبب مطلوب'; return; }
+          await create(chosen, why.value.trim());
+        } } }, 'ابدأ من النقطة المختارة')) : null));
   }
   if (reason === 'save') {
     sections.push(h('section', {}, h('p', {}, `سبب الفشل: ${detail}`),

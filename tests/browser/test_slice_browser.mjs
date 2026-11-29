@@ -357,11 +357,12 @@ check('أول فتح: الطفل يختار صورته، ولا ملف له: «�
     await page.evaluate(() => window.MM_TEST.spoken)], ['setup', null, ['نادِ أحد الكبار']]);
 await pin(page, true);
 await page.fill('#child-name', 'ك');
+await page.click('#setup-advanced > summary');                          // قرار 10.2: البدء من نقطة محددة، مطويّ
 await page.fill('#decision-reason', 'قرار الشريحة في 10.2');
 await page.click('#setup-ok');                                           // بلا قرار مختار: لا يُنشأ ملف
 check('مدخل البالغ: لا قرار مختار سلفًا، وبلا اختيار لا يُنشأ ملف', [await page.evaluate(() => document.getElementById('dec-0').checked),
   await page.evaluate(() => document.getElementById('adult-msg').textContent), await dbRec(page)],
-[false, 'اختر من أين يبدأ الطفل', null]);
+[false, 'اختر نقطة البداية', null]);
 await page.click('#dec-0');
 await page.click('#setup-ok');
 await page.waitForSelector('[data-screen="workshop"]');
@@ -652,6 +653,7 @@ const setupOlder = async (child, picks) => {
   await page.click(`[data-child="${child}"]`);
   await page.waitForSelector('[data-screen="call"]');
   await pin(page);
+  await page.click('#setup-advanced > summary');                        // البدء من نقطة محددة (10.2): مطويّ
   for (const k of picks) await page.click('#dec-' + k);
   await page.fill('#decision-reason', 'تحديد نقطة البدء');
   await page.click('#setup-ok');

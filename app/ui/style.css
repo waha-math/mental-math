@@ -158,3 +158,11 @@ svg.k-grids .cell, svg.k-grid100 .cell.half { stroke: var(--ink); }
 /* رؤوس أعمدة جدول المنازل: كانت بلون نصها نفسه فلا تُقرأ */
 svg.k-places .cell.head { fill: #e6edf7; }
 svg.k-places .size { font-size: 15px; fill: var(--ink); }
+/* إنشاء الملف: «ابدأ» وحده ظاهر، والبدء من نقطة محددة مطويّ لمعلم يعرف الطفل */
+.adultbox p.lead { font-size: 22px; margin: 4px 0; }
+.adultbox button.primary { font-size: 26px; min-height: 72px; padding: 0 56px; background: var(--go); color: var(--go-ink); }
+.adultbox details { margin-top: 18px; border-top: 2px solid var(--line); padding-top: 12px; }
+.adultbox details > * + * { margin-top: 10px; }
+.adultbox details > label:not(.pick) { display: grid; }
+.adultbox details > summary { font-size: 18px; color: var(--soft); cursor: pointer; padding: 6px 0; }
+.adultbox details[open] > summary { margin-bottom: 8px; }

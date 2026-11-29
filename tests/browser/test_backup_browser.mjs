@@ -124,6 +124,7 @@ async function newChild(page, code) {
   await adult(page, code, true);
   await page.waitForSelector('[data-screen="adult"]');
   await page.fill('#child-name', 'ك');
+  await page.click('#setup-advanced > summary');
   await page.click('#dec-0');
   await page.click('#setup-ok');
   await page.waitForSelector('[data-screen="workshop"]');
