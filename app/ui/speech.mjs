@@ -192,7 +192,12 @@ const PAUSE_MS = 450;
 
 // يعيد { available(), say(text) }. available: هل للغة صوت على هذا الجهاز؟ الأصوات تُحمَّل متأخرة في بعض المتصفحات
 export function browserSpeaker(lang = 'ar', synth = globalThis.speechSynthesis) {
-  const voice = () => (synth ? synth.getVoices().find((v) => v.lang.toLowerCase().startsWith(lang)) : undefined);
+  // أفضل صوت للغة: الطبيعي (Edge على ويندوز: «Natural»، يحتاج اتصالًا) ثم المحلي ثم أي صوت لها
+  const voice = () => {
+    if (!synth) return undefined;
+    const all = synth.getVoices().filter((v) => v.lang.toLowerCase().startsWith(lang));
+    return all.find((v) => /natural/i.test(v.name) && (navigator.onLine ?? true)) ?? all.find((v) => v.localService) ?? all[0];
+  };
   let run = 0;
   return {
     async available() {
