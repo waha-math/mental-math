@@ -1,0 +1,32 @@
+# ينشر نسخة الويب على فرع gh-pages بعد أن يطابق عامل الخدمة ملفات التطبيق. تُثبَّت من Edge أو Chrome على ويندوز
+# («تثبيت التطبيق»)، وتعمل دون اتصال بعد أول فتح.
+#
+# يحتاج مرة واحدة: Settings ← Pages ← Source: Deploy from a branch، والفرع gh-pages والمجلد / (root).
+name: web
+on:
+  push:
+    branches: [phase0]
+    paths: ['app/**', 'slice-content.json', 'web/**', 'build_sw.py', '.github/workflows/web.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: { group: web, cancel-in-progress: true }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: عامل الخدمة يطابق ملفات التطبيق
+        run: python3 build_sw.py --check
+      - name: بناء الموقع
+        run: bash web/build.sh $RUNNER_TEMP/site
+      - name: النشر على gh-pages
+        run: |
+          cd $RUNNER_TEMP/site
+          echo "${GITHUB_SHA}" > version.txt
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "نسخة الويب من ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
